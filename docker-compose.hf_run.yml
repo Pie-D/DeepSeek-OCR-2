@@ -1,0 +1,28 @@
+services:
+  deepseek-ocr:
+    # build:
+    #   context: .
+    #   dockerfile: Dockerfile.hf_run
+    image: ocr-hf:0202
+    container_name: deepseek_ocr_container
+    # Cấu hình để Docker sử dụng card đồ họa NVIDIA
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all  # Sử dụng tất cả GPU hoặc thay bằng số lượng cụ thể (ví dụ: 1)
+              capabilities: [gpu]
+    environment:
+      - CUDA_VISIBLE_DEVICES=0  # Khớp với cấu hình trong file python của bạn
+      - PYTHONUNBUFFERED=1
+      - HF_HOME=/app/models/.cache/huggingface
+      - PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True  # Giảm phân mảnh GPU, tránh OOM
+    volumes:
+      # Gắn thư mục chứa ảnh từ máy host vào container
+      - ./images:/app/images/output
+      - ~/.models_cache:/app/models/.cache/huggingface
+    # Giữ container chạy để bạn có thể exec vào nếu cần
+    tty: true
+    stdin_open: true
+    restart: unless-stopped
