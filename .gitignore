@@ -1,1 +1,9 @@
 images/
+output_vllm_pdf/
+DeepSeek-OCR2-master/DeepSeek-OCR2-vllm/anh_mat_7.jpg
+DeepSeek-OCR2-master/DeepSeek-OCR2-vllm/anh_trc_cccd_7.jpg
+DeepSeek-OCR2-master/DeepSeek-OCR2-vllm/document.pdf
+DeepSeek-OCR2-master/DeepSeek-OCR2-vllm/document2.pdf
+DeepSeek-OCR2-master/DeepSeek-OCR2-hf/anh_trc_cccd_7.jpg
+.env
+DeepSeek-OCR2-master/DeepSeek-OCR2-vllm/imageMD.png
