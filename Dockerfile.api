@@ -1,0 +1,35 @@
+# DeepSeek-OCR2 FastAPI - REST API
+FROM nvidia/cuda:11.8.0-cudnn8-devel-ubuntu22.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV CUDA_HOME=/usr/local/cuda
+ENV PATH=${CUDA_HOME}/bin:${PATH}
+ENV LD_LIBRARY_PATH=${CUDA_HOME}/lib64:${LD_LIBRARY_PATH}
+RUN ln -sf /usr/local/cuda /usr/local/cuda-11.8 2>/dev/null || true
+
+RUN apt-get update && apt-get install -y \
+    python3 python3-dev python3-pip git libgl1 libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN ln -sf /usr/bin/python3 /usr/bin/python && ln -sf /usr/bin/pip3 /usr/bin/pip
+RUN pip install --upgrade pip
+
+# PyTorch + vLLM
+RUN pip install torch==2.6.0 torchvision==0.21.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cu118
+RUN pip install psutil ninja
+RUN pip install "https://github.com/vllm-project/vllm/releases/download/v0.8.5/vllm-0.8.5+cu118-cp38-abi3-manylinux1_x86_64.whl" \
+    --extra-index-url https://download.pytorch.org/whl/cu118
+
+# Dependencies
+COPY requirements-vllm.txt requirements-api.txt ./
+RUN pip install -r requirements-vllm.txt && pip install -r requirements-api.txt
+RUN pip install flash-attn==2.7.3 --no-build-isolation || true
+
+WORKDIR /app
+COPY . .
+# Cấu trúc: /app/api/, /app/main.py, /app/DeepSeek-OCR2-master/DeepSeek-OCR2-vllm/
+
+ENV PYTHONPATH=/app
+EXPOSE 8000
+
+CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
