@@ -25,4 +25,4 @@ services:
     # Giữ container chạy để bạn có thể exec vào nếu cần
     tty: true
     stdin_open: true
-    restart: unless-stopped
+    # restart: unless-stopped

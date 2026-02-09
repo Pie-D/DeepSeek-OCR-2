@@ -1,0 +1,32 @@
+# DeepSeek-OCR2 vLLM: Batch evaluation - xử lý thư mục ảnh (vd: OmniDocBench)
+services:
+  ocr-vllm-eval:
+    build:
+      context: .
+      dockerfile: Dockerfile.vllm
+    image: ocr-vllm:latest
+    container_name: deepseek_ocr_vllm_eval
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    environment:
+      - CUDA_VISIBLE_DEVICES=0
+      - PYTHONUNBUFFERED=1
+      - HF_HOME=/app/models/.cache/huggingface
+      - PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+      # INPUT_PATH = thư mục chứa ảnh (không phải file đơn)
+      - INPUT_PATH=/app/input
+      - OUTPUT_PATH=/app/output
+      - PROMPT=<image>\n<|grounding|>Convert the document to markdown.
+      - MAX_CONCURRENCY=50
+      - NUM_WORKERS=32
+    volumes:
+      - ./batch_images:/app/input             # Thư mục ảnh benchmark
+      - ./output_vllm_eval:/app/output
+      - ~/.models_cache:/app/models/.cache/huggingface
+    command: ["python3", "run_dpsk_ocr2_eval_batch.py"]
+    restart: "no"

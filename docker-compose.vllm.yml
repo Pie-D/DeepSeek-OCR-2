@@ -1,0 +1,101 @@
+# DeepSeek-OCR2 vLLM - Tất cả tính năng (dùng --profile để chọn)
+# Usage:
+#   Image:   docker-compose -f docker-compose.vllm.yml --profile image up
+#   PDF:     docker-compose -f docker-compose.vllm.yml --profile pdf up
+#   Eval:    docker-compose -f docker-compose.vllm.yml --profile eval up
+#   Build:   docker-compose -f docker-compose.vllm.yml build
+
+services:
+  ocr-vllm-image:
+    build:
+      context: .
+      dockerfile: Dockerfile.vllm
+    image: ocr-vllm:latest
+    container_name: deepseek_ocr_vllm_image
+    profiles:
+      - image
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    environment:
+      - CUDA_VISIBLE_DEVICES=0
+      - PYTHONUNBUFFERED=1
+      - HF_HOME=/app/models/.cache/huggingface
+      - PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+      - INPUT_PATH=/app/input/image.png
+      - OUTPUT_PATH=/app/output
+      - PROMPT=<image>\n<|grounding|>Convert the document to markdown.
+    volumes:
+      - ./images:/app/input
+      - ./output_vllm_image:/app/output
+      - ~/.models_cache:/app/models/.cache/huggingface
+    command: ["python3", "run_dpsk_ocr2_image.py"]
+    restart: "no"
+
+  ocr-vllm-pdf:
+    build:
+      context: .
+      dockerfile: Dockerfile.vllm
+    image: ocr-vllm:latest
+    container_name: deepseek_ocr_vllm_pdf
+    profiles:
+      - pdf
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    environment:
+      - CUDA_VISIBLE_DEVICES=0
+      - PYTHONUNBUFFERED=1
+      - HF_HOME=/app/models/.cache/huggingface
+      - PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+      - INPUT_PATH=/app/input/document.pdf
+      - OUTPUT_PATH=/app/output
+      - PROMPT=<image>\n<|grounding|>Convert the document to markdown.
+      - MAX_CONCURRENCY=50
+      - NUM_WORKERS=32
+    volumes:
+      - ./pdfs:/app/input
+      - ./output_vllm_pdf:/app/output
+      - ~/.models_cache:/app/models/.cache/huggingface
+    command: ["python3", "run_dpsk_ocr2_pdf.py"]
+    restart: "no"
+
+  ocr-vllm-eval:
+    build:
+      context: .
+      dockerfile: Dockerfile.vllm
+    image: ocr-vllm:latest
+    container_name: deepseek_ocr_vllm_eval
+    profiles:
+      - eval
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    environment:
+      - CUDA_VISIBLE_DEVICES=0
+      - PYTHONUNBUFFERED=1
+      - HF_HOME=/app/models/.cache/huggingface
+      - PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+      - INPUT_PATH=/app/input
+      - OUTPUT_PATH=/app/output
+      - PROMPT=<image>\n<|grounding|>Convert the document to markdown.
+      - MAX_CONCURRENCY=50
+      - NUM_WORKERS=32
+    volumes:
+      - ./batch_images:/app/input
+      - ./output_vllm_eval:/app/output
+      - ~/.models_cache:/app/models/.cache/huggingface
+    command: ["python3", "run_dpsk_ocr2_eval_batch.py"]
+    restart: "no"

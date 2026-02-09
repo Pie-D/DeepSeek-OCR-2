@@ -1,0 +1,50 @@
+# DeepSeek-OCR2 vLLM backend - Image, PDF, Batch evaluation
+FROM nvidia/cuda:11.8.0-cudnn8-devel-ubuntu22.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV CUDA_HOME=/usr/local/cuda
+ENV PATH=${CUDA_HOME}/bin:${PATH}
+ENV LD_LIBRARY_PATH=${CUDA_HOME}/lib64:${LD_LIBRARY_PATH}
+# Scripts vLLM dùng /usr/local/cuda-11.8/bin/ptxas cho Triton
+RUN ln -sf /usr/local/cuda /usr/local/cuda-11.8 2>/dev/null || true
+
+# Cài đặt system dependencies
+RUN apt-get update && apt-get install -y \
+    python3 \
+    python3-dev \
+    python3-pip \
+    git \
+    libgl1 \
+    libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Ubuntu 22.04 dùng Python 3.10
+RUN ln -sf /usr/bin/python3 /usr/bin/python \
+    && ln -sf /usr/bin/pip3 /usr/bin/pip
+
+RUN pip install --upgrade pip
+
+# PyTorch 2.6 + CUDA 11.8 (tương thích vLLM cu118)
+RUN pip install torch==2.6.0 torchvision==0.21.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cu118
+RUN pip install psutil ninja
+
+# vLLM cu118 wheel - dùng wheel pre-built cho CUDA 11.8
+ARG VLLM_VERSION=0.8.5
+# RUN pip install "https://github.com/vllm-project/vllm/releases/download/v${VLLM_VERSION}/vllm-${VLLM_VERSION}+cu118-cp310-cp310-manylinux1_x86_64.whl" \
+#     --extra-index-url https://download.pytorch.org/whl/cu118
+RUN pip install \
+https://github.com/vllm-project/vllm/releases/download/v0.8.5/vllm-0.8.5+cu118-cp38-abi3-manylinux1_x86_64.whl
+
+# Dependencies
+COPY requirements-vllm.txt .
+RUN pip install -r requirements-vllm.txt
+
+# Flash Attention (vLLM có thể cần)
+RUN pip install flash-attn==2.7.3 --no-build-isolation || true
+
+WORKDIR /app
+# Copy mã nguồn vLLM
+COPY ./DeepSeek-OCR2-master/DeepSeek-OCR2-vllm/ /app/
+
+# Default: chạy script image (có thể override bằng command)
+CMD ["python3", "run_dpsk_ocr2_image.py"]

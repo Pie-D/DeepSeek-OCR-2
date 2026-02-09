@@ -1,0 +1,31 @@
+# DeepSeek-OCR2 vLLM: Xử lý 1 ảnh với streaming output + bounding boxes
+services:
+  ocr-vllm-image:
+    build:
+      context: .
+      dockerfile: Dockerfile.vllm
+    image: ds-vllm:0302
+    container_name: deepseek_ocr_vllm_image
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    environment:
+      - CUDA_VISIBLE_DEVICES=0
+      - PYTHONUNBUFFERED=1
+      - HF_HOME=/app/models/.cache/huggingface
+      - PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+      # Đường dẫn ảnh input và output (trong container)
+      - INPUT_PATH=/app/anh_trc_cccd_7.jpg
+      - OUTPUT_PATH=/app/output
+      - PROMPT=<image>\nFree OCR.
+    volumes:
+      - ./images:/app/output          # Đặt ảnh vào ./images/ (vd: image.png)
+      # - ./output_vllm_image:/app/output
+      - ~/.models_cache:/app/models/.cache/huggingface
+    command: ["python3", "run_dpsk_ocr2_image.py"]
+    # Chạy 1 lần rồi thoát (không restart)
+    restart: "no"
