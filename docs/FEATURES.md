@@ -199,13 +199,6 @@ Just plain text content.
   - Không cần vLLM
   - Phù hợp test nhanh
 
-### 🎯 `main.py` (Unified Script)
-- **Chức năng**: Script tổng hợp, hỗ trợ cả 2 backend
-- **Tính năng**:
-  - Tự động chọn backend
-  - Hỗ trợ cả 2 prompt types
-  - Error handling tốt
-  - Dễ sử dụng
 
 ---
 
