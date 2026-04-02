@@ -42,6 +42,8 @@ python main.py serve --port 8000
 curl -X POST "http://localhost:8000/ocr/image" \
   -F "file=@image.png" \
   -F "prompt=document"   # hoặc "free" cho chỉ text
+  -F "return_visualization=false" # hoặc bằng true để lấy 
+  -F "return_cropped=false" 
 ```
 
 ### OCR PDF
