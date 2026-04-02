@@ -137,20 +137,49 @@ def _re_match(text: str):
     return matches, matches_image, matches_other
 
 
+def _strip_llm_special_tokens(content: str) -> str:
+    """Xóa token EOS/pad do vLLM / model trả về (kể cả có khoảng trắng)."""
+    patterns = [
+        r"<\s*\|\s*redacted_end_of_sentence\s*\|\s*>",
+        r"<\s*\|\s*end_of_sentence\s*\|\s*>",
+        r"<\s*\|\s*pad\s*\|\s*>",
+        r"<\s*\|\s*redacted_pad\s*\|\s*>",
+        # Dạng không có khoảng quanh |
+        r"<\|redacted_end_of_sentence\|>",
+        r"<\|end_of_sentence\|>",
+        r"<\|pad\|>",
+        r"<\|redacted_pad\|>",
+    ]
+    for pat in patterns:
+        content = re.sub(pat, "", content, flags=re.IGNORECASE)
+    return content
+
+
 def _clean_markdown_like_script(raw: str) -> str:
     """
-    Làm sạch markdown giống run_dpsk_ocr2_image.py:
-    - Xóa \\x00, <|end_of_sentence|>, <|pad|>
-    - Thay ref image → ![](images/n.jpg)
-    - Xóa ref khác + \\coloneqq, \\eqqcolon
-    - Chuẩn hóa newline
+    Làm sạch markdown giống run_dpsk_ocr2_image.py + token nhiễu từ model.
     """
     content = raw.replace("\x00", "")
-    # Xóa các token đặc biệt (vLLM sync LLM có include_stop_str_in_output)
-    content = re.sub(r"<\|[\s_]*end_of_sentence[\s_]*\|>", "", content, flags=re.IGNORECASE)
-    content = re.sub(r"<\|[\s_]*pad[\s_]*\|>", "", content, flags=re.IGNORECASE)
+    content = _strip_llm_special_tokens(content)
     content = content.strip()
     return content
+
+
+def _finalize_markdown_for_export(content: str) -> str:
+    """
+    Chuẩn hóa markdown trước khi trả API: bỏ dấu phân trang, gộp newline.
+    """
+    # Thay phân trang PDF bằng ngắt đoạn (có thể tắt bằng KEEP_PAGE_SPLIT_IN_MARKDOWN=1)
+    if os.environ.get("KEEP_PAGE_SPLIT_IN_MARKDOWN", "").lower() not in ("1", "true", "yes"):
+        content = re.sub(
+            r"\s*<---\s*Page Split\s*--->\s*",
+            "\n\n",
+            content,
+            flags=re.IGNORECASE,
+        )
+    content = _strip_llm_special_tokens(content)
+    content = content.replace("\n\n\n\n", "\n\n").replace("\n\n\n", "\n\n")
+    return content.strip()
 
 
 def _postprocess_markdown_like_script(
@@ -162,7 +191,7 @@ def _postprocess_markdown_like_script(
     for m in matches_other:
         content = content.replace(m, "").replace("\\coloneqq", ":=").replace("\\eqqcolon", "=:")
     content = content.replace("\n\n\n\n", "\n\n").replace("\n\n\n", "\n\n")
-    return content.strip()
+    return _finalize_markdown_for_export(content)
 
 
 def _extract_coords(ref_text, w, h):
@@ -376,6 +405,7 @@ def ocr_pdf(
         contents.append(md)
 
     full_md = "\n<--- Page Split --->\n".join(contents)
+    full_md = _finalize_markdown_for_export(full_md)
     result = {"markdown": full_md}
     if return_page:
         result["pages"] = contents
@@ -408,11 +438,13 @@ def ocr_batch(
     # Postprocess 
     results = []
     for i, out in enumerate(outputs_list):
-        content = out.outputs[0].text.replace("\x00", "")
+        content = _clean_markdown_like_script(out.outputs[0].text)
         content = _clean_formula_batch(content)
         _, mathes_other = _re_match_batch(content)
         for m in mathes_other:
-            content = content.replace(m, "").replace("\n\n\n\n", "\n\n").replace("\n\n\n", "\n\n")
+            content = content.replace(m, "").replace("\\coloneqq", ":=").replace("\\eqqcolon", "=:")
+        content = content.replace("\n\n\n\n", "\n\n").replace("\n\n\n", "\n\n").strip()
+        content = _finalize_markdown_for_export(content)
         results.append({"index": i, "markdown": content})
     return results
 
